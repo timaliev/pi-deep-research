@@ -30,8 +30,9 @@ const MOCK_HTML = `<!DOCTYPE html>
 </body>
 </html>`;
 
-function mockFetch(html: string) {
-  return async (_input: RequestInfo | URL, _init?: RequestInit) => {
+function mockFetch(html: string, onInit?: (init: RequestInit) => void) {
+  return async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (onInit && init) onInit(init);
     return new Response(html, {
       status: 200,
       headers: { "Content-Type": "text/html; charset=utf-8" },
@@ -104,6 +105,140 @@ describe("Scraper", () => {
       const scraper = new WebScraper(notFound);
 
       await assert.rejects(() => scraper.scrape("https://example.com/missing"), /404/, "should throw on 404");
+    });
+
+    // ── browser impersonation ──────────────────────────────
+
+    it("sends honest bot UA with default profile", async () => {
+      let capturedHeaders: Record<string, string> = {};
+      const scraper = new WebScraper(
+        mockFetch(MOCK_HTML, (init) => {
+          capturedHeaders = init.headers as Record<string, string>;
+        }),
+      );
+      await scraper.scrape("https://example.com");
+
+      assert.ok(
+        capturedHeaders["User-Agent"]?.includes("DeepResearchBot"),
+        `expected bot UA, got: ${capturedHeaders["User-Agent"]}`,
+      );
+    });
+
+    it("randomizes UA on repeated calls with same browser profile", async () => {
+      const uas: string[] = [];
+      const scraper = new WebScraper(
+        mockFetch(MOCK_HTML, (init) => {
+          uas.push((init.headers as Record<string, string>)["User-Agent"]);
+        }),
+      );
+
+      await scraper.scrape("https://example.com", "chrome");
+      await scraper.scrape("https://example.com", "chrome");
+      await scraper.scrape("https://example.com", "chrome");
+
+      const unique = new Set(uas);
+      assert.ok(
+        unique.size >= 2,
+        `expected ≥2 unique UAs from 3 calls, got ${unique.size}: ${[...unique].join(" | ")}`,
+      );
+    });
+
+    it("chrome sends Sec-CH-UA with Google Chrome brand", async () => {
+      let headers: Record<string, string> = {};
+      const scraper = new WebScraper(
+        mockFetch(MOCK_HTML, (init) => {
+          headers = init.headers as Record<string, string>;
+        }),
+      );
+      await scraper.scrape("https://example.com", "chrome");
+
+      assert.ok(
+        headers["Sec-CH-UA"]?.includes('"Google Chrome"'),
+        `expected Sec-CH-UA with Google Chrome, got: ${headers["Sec-CH-UA"]}`,
+      );
+      assert.ok(
+        headers["Sec-CH-UA-Platform"] !== undefined,
+        "expected Sec-CH-UA-Platform header",
+      );
+      assert.equal(headers["Sec-CH-UA-Mobile"], "?0");
+    });
+
+    it("edge sends Sec-CH-UA with Microsoft Edge brand", async () => {
+      let headers: Record<string, string> = {};
+      const scraper = new WebScraper(
+        mockFetch(MOCK_HTML, (init) => {
+          headers = init.headers as Record<string, string>;
+        }),
+      );
+      await scraper.scrape("https://example.com", "edge");
+
+      assert.ok(
+        headers["Sec-CH-UA"]?.includes('"Microsoft Edge"'),
+        `expected Sec-CH-UA with Microsoft Edge, got: ${headers["Sec-CH-UA"]}`,
+      );
+    });
+
+    it("firefox does not send Sec-CH-UA", async () => {
+      let headers: Record<string, string> = {};
+      const scraper = new WebScraper(
+        mockFetch(MOCK_HTML, (init) => {
+          headers = init.headers as Record<string, string>;
+        }),
+      );
+      await scraper.scrape("https://example.com", "firefox");
+
+      assert.equal(headers["Sec-CH-UA"], undefined, "firefox should not send Sec-CH-UA");
+      assert.equal(headers["Sec-CH-UA-Platform"], undefined, "firefox should not send Sec-CH-UA-Platform");
+    });
+
+    it("safari does not send Sec-CH-UA", async () => {
+      let headers: Record<string, string> = {};
+      const scraper = new WebScraper(
+        mockFetch(MOCK_HTML, (init) => {
+          headers = init.headers as Record<string, string>;
+        }),
+      );
+      await scraper.scrape("https://example.com", "safari");
+
+      assert.equal(headers["Sec-CH-UA"], undefined, "safari should not send Sec-CH-UA");
+    });
+
+    it("all browser profiles produce valid Mozilla UA", async () => {
+      const profiles = ["default", "chrome", "firefox", "safari", "edge"] as const;
+
+      for (const profile of profiles) {
+        let ua = "";
+        const scraper = new WebScraper(
+          mockFetch(MOCK_HTML, (init) => {
+            ua = (init.headers as Record<string, string>)["User-Agent"];
+          }),
+        );
+        await scraper.scrape("https://example.com", profile);
+
+        assert.ok(
+          ua.startsWith("Mozilla/5.0"),
+          `profile "${profile}" UA should start with Mozilla/5.0, got: ${ua}`,
+        );
+      }
+    });
+
+    it("all browser profiles send Sec-Fetch navigation headers", async () => {
+      const profiles = ["default", "chrome", "firefox", "safari", "edge"] as const;
+
+      for (const profile of profiles) {
+        let headers: Record<string, string> = {};
+        const scraper = new WebScraper(
+          mockFetch(MOCK_HTML, (init) => {
+            headers = init.headers as Record<string, string>;
+          }),
+        );
+        await scraper.scrape("https://example.com", profile);
+
+        assert.equal(headers["Sec-Fetch-Dest"], "document", `${profile}: Sec-Fetch-Dest`);
+        assert.equal(headers["Sec-Fetch-Mode"], "navigate", `${profile}: Sec-Fetch-Mode`);
+        assert.equal(headers["Sec-Fetch-Site"], "none", `${profile}: Sec-Fetch-Site`);
+        assert.equal(headers["Sec-Fetch-User"], "?1", `${profile}: Sec-Fetch-User`);
+      }
     });
 
     it("decodes windows-1251 Cyrillic when charset only in meta tag", async () => {
