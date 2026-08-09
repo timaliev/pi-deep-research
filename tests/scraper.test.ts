@@ -156,10 +156,7 @@ describe("Scraper", () => {
         headers["Sec-CH-UA"]?.includes('"Google Chrome"'),
         `expected Sec-CH-UA with Google Chrome, got: ${headers["Sec-CH-UA"]}`,
       );
-      assert.ok(
-        headers["Sec-CH-UA-Platform"] !== undefined,
-        "expected Sec-CH-UA-Platform header",
-      );
+      assert.ok(headers["Sec-CH-UA-Platform"] !== undefined, "expected Sec-CH-UA-Platform header");
       assert.equal(headers["Sec-CH-UA-Mobile"], "?0");
     });
 
@@ -215,10 +212,7 @@ describe("Scraper", () => {
         );
         await scraper.scrape("https://example.com", profile);
 
-        assert.ok(
-          ua.startsWith("Mozilla/5.0"),
-          `profile "${profile}" UA should start with Mozilla/5.0, got: ${ua}`,
-        );
+        assert.ok(ua.startsWith("Mozilla/5.0"), `profile "${profile}" UA should start with Mozilla/5.0, got: ${ua}`);
       }
     });
 
