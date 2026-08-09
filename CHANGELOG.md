@@ -13,6 +13,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.33.0](https://github.com/timaliev/pi-deep-research/compare/v0.32.3..v0.33.0) - 2026-08-09
+
+### Features
+
+- **(scraper)** add randomized browser impersonation with 50 unique UAs - ([b6df4d6](https://github.com/timaliev/pi-deep-research/commit/b6df4d6f8da350a08f2e2f9a56b8e8b8edcfa8e2)) - Tim Aliev
+
+### Documentation
+
+- **(readme)** document browser impersonation scraping with SearXNG reference - ([c03b294](https://github.com/timaliev/pi-deep-research/commit/c03b294ee40223dfbc4dba00724f958d3347a256)) - Tim Aliev
+
+### Tests
+
+- **(scraper)** add browser impersonation and header verification tests - ([87597ba](https://github.com/timaliev/pi-deep-research/commit/87597ba4aaf1bf7829c323e1146add15712821f8)) - Tim Aliev
+
+### Style
+
+- **(scraper)** fix biome formatting in test file - ([f2fb0f6](https://github.com/timaliev/pi-deep-research/commit/f2fb0f61d8d6f9c8b94118b52a438446819ba857)) - Tim Aliev
+
 ## [0.32.3](https://github.com/timaliev/pi-deep-research/compare/v0.32.2..v0.32.3) - 2026-07-22
 
 ### Bug Fixes
