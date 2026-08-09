@@ -8,7 +8,7 @@ import { buildMindMapPrompt } from "../mind-map-injector.js";
 import type { ProfileResolver } from "../profile-resolver.js";
 import { resolveReportPath, writeReportFile } from "../report-assembly.js";
 import type { ResearchRunOrchestrator } from "../research-run-orchestrator.js";
-import type { Scraper, WebScraper } from "../scraper.js";
+import { ALL_BROWSERS, type BrowserProfile, type Scraper, type WebScraper } from "../scraper.js";
 import { ALL_ENGINES, type SearchEngine } from "../search/engines.js";
 import type { searchWeb } from "../search/web-search.js";
 import { multiEngineWebSearch } from "../search/web-search.js";
@@ -82,9 +82,23 @@ export function registerAllTools(pi: ExtensionAPI, deps: ToolDeps): void {
     label: "Scrape URL",
     description:
       "Fetch a URL and extract its readable text content. Returns title and cleaned text. Use to get full page content for research.",
-    parameters: Type.Object({ url: Type.String({ description: "URL to scrape" }) }),
+    promptSnippet:
+      "Fetch a URL and extract its readable text content. Supports browser impersonation via the browser parameter (chrome, firefox, safari, edge).",
+    promptGuidelines: [
+      "Use scrape_url to get full page content for research. Optionally specify a browser profile to impersonate when sites block bots.",
+    ],
+    parameters: Type.Object({
+      url: Type.String({ description: "URL to scrape" }),
+      browser: Type.Optional(
+        StringEnum(ALL_BROWSERS, {
+          description:
+            "Browser profile to impersonate (default: 'default' for honest bot). Use 'chrome', 'firefox', 'safari', or 'edge' to bypass bot detection.",
+        }),
+      ),
+    }),
     async execute(_toolCallId: string, params: Record<string, unknown>) {
-      const page = await (deps.scraper as WebScraper).scrape(params.url);
+      const browser = (params.browser as BrowserProfile) ?? "default";
+      const page = await (deps.scraper as WebScraper).scrape(params.url as string, browser);
       return {
         content: [{ type: "text", text: `# ${page.title}\n\n${page.content.substring(0, 5000)}` }],
         details: { page },
