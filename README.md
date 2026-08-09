@@ -19,6 +19,7 @@ Inspired by [https://github.com/assafelovic/gpt-researcher](gpt-researcher).
 - [Usage](#usage)
 - [Configuration](#configuration)
 - [Search Engines](#search-engines)
+- [Scraping](#scraping)
 - [PDF Export](#pdf-export)
 - [Mind Map](#mind-map)
 - [Architecture](#architecture)
@@ -395,6 +396,41 @@ Built-in `searchWeb()` function (multi-engine, retry with exponential backoff):
 All search calls — user-facing `deep_web_search` tool and pipeline — use the same function with rate-limit backoff and result deduplication.
 
 See [Configuration](#configuration) for API key setup and env var names.
+
+## Scraping
+
+Page scraping extracts readable text from URLs found during research or provided directly via the `scrape_url` tool. The scraper supports **browser impersonation** to bypass bot detection — modeled after [SearXNG's `gen_useragent()`](https://github.com/searxng/searxng/blob/master/searx/utils.py).
+
+### Browser profiles
+
+Each call picks a **random OS + version** from the profile's pool, producing varied User-Agent and Sec-CH-UA headers.
+
+| Profile | OS pool | Version pool | Unique combinations |
+|---------|---------|-------------|-------------------|
+| `chrome` | Windows / macOS / Linux | Chrome 127–131 | **15** |
+| `firefox` | Windows / macOS / Linux | Firefox 128–133 | **15** |
+| `safari` | macOS only | Safari 17.5–18.2 | **5** |
+| `edge` | Windows / macOS / Linux | Edge 127–131 | **15** |
+| `default` | honest bot (fixed) | — | **1** |
+
+**50 unique UAs** across profiles. Chromium profiles also send `Sec-CH-UA` (Client Hints). All profiles send proper `Sec-Fetch-*` navigation headers.
+
+### Usage
+
+```
+scrape_url(url="https://example.com", browser="chrome")
+```
+
+Omit `browser` to use the honest-bot default.
+
+### Reference
+
+The randomized template approach follows SearXNG's pattern:
+- UA templates with `{os}` and `{version}` placeholders filled at random
+- OS and version pools per browser family
+- TLS cipher randomization in SearXNG (not applicable for `fetch`-based scraper)
+
+See [`searx/utils.py → gen_useragent()`](https://github.com/searxng/searxng/blob/1ebfda12f19d4d3449e0069c20e93c96d8a90c4d/searx/utils.py#L89-L95) and [`searx/data/useragents.json`](https://github.com/searxng/searxng/blob/c7eb4819fad743b2e93bdf7f205547b3388b69d5/searx/data/useragents.json).
 
 ## PDF Export
 
